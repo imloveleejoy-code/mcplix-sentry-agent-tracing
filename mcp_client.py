@@ -18,6 +18,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 DEFAULT_TIMEOUT = 120
+# Characters of tool output kept as the raw response text (evidence snapshots and
+# the text echoed back to the model). Receipts larger than this are truncated,
+# which makes the recorded v1 token count a conservative floor — the two big
+# receipts are ~6.2 kB and ~5.5 kB, so the true v1 cost is slightly higher.
+ECHO_LIMIT = 4000
 USER_AGENT = "mcplix-agent-tracing-demo/1.0 (Sentry Agent Tracing Challenge)"
 
 
@@ -129,11 +134,11 @@ def call_tool(
     if not isinstance(parsed, dict):
         return ToolCallResult(ok=False, latency_ms=latency_ms, http_status=status,
                               rpc_error={"code": None, "message": raw[:400]},
-                              raw_text=raw[:2000], request=request, response=None)
+                              raw_text=raw[:ECHO_LIMIT], request=request, response=None)
 
     if "error" in parsed:
         return ToolCallResult(ok=False, latency_ms=latency_ms, http_status=status,
-                              rpc_error=parsed["error"], raw_text=raw[:2000],
+                              rpc_error=parsed["error"], raw_text=raw[:ECHO_LIMIT],
                               request=request, response=parsed)
 
     result = parsed.get("result") or {}
@@ -150,7 +155,7 @@ def call_tool(
         http_status=status,
         payload=payload,
         is_error_receipt=bool(result.get("isError")),
-        raw_text=raw[:4000],
+        raw_text=raw[:ECHO_LIMIT],
         request=request,
         response=parsed,
     )

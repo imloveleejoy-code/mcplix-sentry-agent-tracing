@@ -57,6 +57,7 @@ Even with **the same compact tool card on both runs** the naive conversation wou
   Latencies, HTTP status, receipts, verdicts, scores, rule IDs and errors are measured, not mocked.
 * **Model calls are a deterministic local replay policy.** No paid LLM API was called, to keep the challenge at $0. Each `gen_ai.chat` span is produced by `mcplix-replay-1` (a scripted policy in `agent_demo.py`), and its `gen_ai.usage.*_tokens` are **cl100k_base tokenizer counts** (tiktoken) of the exact text that turn sends and receives: system instructions + tool definitions + full message history (input) and the assistant message (output).
 * **Sub-millisecond chat spans are honest.** The replay policy is local and instantaneous, so the trace wall clock is dominated by the real network round trips to the MCP servers. With a hosted LLM each extra chat turn would add seconds on top.
+* **Tool output echoed back to the model is capped at 4,000 characters** (`mcp_client.ECHO_LIMIT`). The two large “before” receipts are ~6.2 kB and ~5.5 kB, so v1's token count (59,742) is a conservative floor — with the full receipts it would be a few thousand tokens higher. The cap does not touch the after run (its distilled receipt is 626 bytes).
 * **No DSN or secret is committed.** The Sentry DSN is read from `SENTRY_DSN` or an untracked `.env`.
 * **No fake users, no fake revenue.** This is a local experiment on a fixture invoice; the studio, vendor and invoice are realistic test data.
 
