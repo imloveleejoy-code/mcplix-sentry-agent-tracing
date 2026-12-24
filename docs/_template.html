@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCPlix × Sentry Agent Tracing — Before / After</title>
+<meta name="description" content="One invoice, two agent profiles, real Sentry Agent Tracing spans: the deterministic MCPlix receipt vs. the confident agent.">
+<style>
+  :root{
+    --bg:#0a0b0d; --bg2:#101216; --line:rgba(236,235,230,.13); --line2:rgba(236,235,230,.28);
+    --ink:#ecebe4; --ink2:#a7abb4; --ink3:#6d727c;
+    --before:#ff6f86; --after:#7ff0c4; --rule:#c9b3ff; --paper:#f4f2ea; --sans:"Inter","Helvetica Neue",Helvetica,Arial,sans-serif;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.45}
+  a{color:inherit}
+  ::selection{background:var(--rule);color:#0a0b0d}
+
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+
+  /* masthead */
+  header.top{border-bottom:1px solid var(--line);}
+  .topbar{display:flex;justify-content:space-between;align-items:baseline;padding:18px 0 14px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+  .topbar b{color:var(--ink);font-weight:600}
+  .topbar .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--after);margin-right:8px;transform:translateY(-1px)}
+
+  .hero{padding:58px 0 34px;display:grid;grid-template-columns:1.35fr .65fr;gap:44px;align-items:end}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink3);margin-bottom:22px}
+  h1{font-family:var(--serif);font-weight:400;font-size:clamp(38px,5.4vw,72px);line-height:1.02;letter-spacing:-.015em;margin:0}
+  h1 em{font-style:italic;color:var(--before)}
+  h1 .ok{font-style:italic;color:var(--after)}
+  .lede{color:var(--ink2);font-size:16px;max-width:46ch;margin-top:22px}
+  .meta{font-family:var(--mono);font-size:11px;line-height:1.9;color:var(--ink3);border-left:1px solid var(--line);padding-left:18px}
+  .meta span{color:var(--ink2)}
+
+  /* segmented control */
+  .switch{display:flex;gap:0;border:1px solid var(--line2);width:max-content;margin:8px 0 26px}
+  .switch button{all:unset;cursor:pointer;padding:10px 18px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink2);border-right:1px solid var(--line2)}
+  .switch button:last-child{border-right:0}
+  .switch button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+  .switch button[data-run="before"][aria-selected="true"]{background:var(--before);color:#160408}
+  .switch button[data-run="after"][aria-selected="true"]{background:var(--after);color:#04150f}
+  .switch kbd{font-family:var(--mono);opacity:.55;margin-left:8px;font-size:10px}
+
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .stat{padding:20px 22px 22px;border-right:1px solid var(--line)}
+  .stat:last-child{border-right:0}
+  .stat .k{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3)}
+  .stat .v{font-family:var(--serif);font-size:34px;line-height:1.05;margin-top:10px;font-variant-numeric:tabular-nums}
+  .stat .v small{font-size:15px;color:var(--ink3);font-family:var(--mono);margin-left:6px}
+  .stat .d{font-family:var(--mono);font-size:11px;margin-top:8px;color:var(--ink3)}
+  .stat .d .down{color:var(--after)}
+  .stat .d .up{color:var(--before)}
+
+  /* section chrome */
+  section{padding:54px 0 8px}
+  .sechead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:26px}
+  .sechead h2{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;margin:0;color:var(--ink2)}
+  .sechead .num{font-family:var(--mono);font-size:11px;color:var(--ink3);letter-spacing:.08em}
+
+  /* waterfall */
+  .wfhead{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px;gap:20px}
+  .wfhead .title{font-family:var(--serif);font-size:26px;line-height:1.15}
+  .wfhead .title span{color:var(--ink3);font-family:var(--mono);font-size:11px;letter-spacing:.08em;display:block;margin-top:6px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .chip{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:5px 9px;border:1px solid var(--line2);color:var(--ink2);white-space:nowrap}
+  .chip.err{border-color:var(--before);color:var(--before)}
+  .chip.good{border-color:var(--after);color:var(--after)}
+  .chip.rule{border-color:var(--rule);color:var(--rule)}
+
+  .wf{border:1px solid var(--line);background:var(--bg2)}
+  .wf .scale{display:flex;justify-content:space-between;padding:8px 14px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:10px;color:var(--ink3)}
+  .wfrow{display:grid;grid-template-columns:330px 1fr 86px;gap:0;border-bottom:1px solid var(--line);cursor:pointer;background:transparent;width:100%;text-align:left;border-left:0;border-right:0;border-top:0;color:inherit;font:inherit}
+  .wfrow:last-child{border-bottom:0}
+  .wfrow:hover{background:rgba(236,235,230,.045)}
+  .wfrow[aria-expanded="true"]{background:rgba(236,235,230,.07)}
+  .wfrow .who{padding:10px 12px;font-family:var(--mono);font-size:11px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wfrow .who b{color:var(--ink);font-weight:600}
+  .wfrow.root .who b{letter-spacing:.02em}
+  .wfrow.child .who{padding-left:26px}
+  .wfrow .stripe{position:relative;height:34px;margin:6px 0;}
+  .wfrow .bar{position:absolute;top:0;bottom:0;min-width:3px;border-radius:1px}
+  .wfrow .bar.chat{background:var(--ink2);opacity:.85}
+  .wfrow .bar.tool{background:var(--after)}
+  .wfrow .bar.tool.err{background:var(--before)}
+  .wfrow .bar.agent{background:linear-gradient(90deg,var(--after),#3fa98a)}
+  .wfrow .bar.agent.errbar{background:linear-gradient(90deg,var(--before),#b23348)}
+  .wfrow .ms{padding:0 12px;font-family:var(--mono);font-size:11px;color:var(--ink2);align-self:center;text-align:right}
+  .wfrow .ms b{color:var(--ink);font-weight:500}
+
+  .detail{border-bottom:1px solid var(--line);padding:18px 20px 20px;background:#0d1013;display:none}
+  .detail.open{display:block}
+  .detail .grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .detail h4{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3);margin:0 0 8px}
+  .detail pre{margin:0;font-family:var(--mono);font-size:11.5px;line-height:1.55;color:var(--ink2);white-space:pre-wrap;word-break:break-word}
+  .detail .say{font-family:var(--serif);font-size:16px;color:var(--ink);white-space:pre-wrap}
+  .kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-family:var(--mono);font-size:11.5px}
+  .kv dt{color:var(--ink3)} .kv dd{margin:0;color:var(--ink2);word-break:break-word}
+
+  /* quotes */
+  .said{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);margin-top:22px}
+  .said .q{padding:22px 24px 24px}
+  .said .q + .q{border-left:1px solid var(--line)}
+  .said .lab{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3);margin-bottom:12px}
+  .said .lab.b{color:var(--before)} .said .lab.a{color:var(--after)}
+  .said blockquote{margin:0;font-family:var(--serif);font-size:17.5px;line-height:1.42;white-space:pre-wrap}
+  .said .verdict{font-family:var(--mono);font-size:11px;margin-top:14px;letter-spacing:.04em}
+  .said .verdict.b{color:var(--before)} .said .verdict.a{color:var(--after)}
+
+  /* tokens ledger */
+  .ledger{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line)}
+  .ledger .col{padding:20px 22px 24px}
+  .ledger .col + .col{border-left:1px solid var(--line)}
+  .ledger h3{margin:0 0 4px;font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3)}
+  .ledger .tot{font-family:var(--serif);font-size:32px;margin:6px 0 18px}
+  .turn{margin:0 0 10px}
+  .turn .row{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:var(--ink3);margin-bottom:3px}
+  .turn .row b{color:var(--ink2);font-weight:500}
+  .turn .track{height:12px;background:rgba(236,235,230,.07);position:relative}
+  .turn .fill{position:absolute;left:0;top:0;bottom:0}
+  .turn .fill.defs{background:rgba(201,179,255,.55)}
+  .turn .fill.hist{background:var(--ink2)}
+  .turn.after .fill.defs{background:rgba(201,179,255,.55)}
+  .turn.after .fill.hist{background:var(--after)}
+  .legend{display:flex;gap:18px;font-family:var(--mono);font-size:10px;color:var(--ink3);margin-top:16px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;margin-right:6px;transform:translateY(1px)}
+
+  /* receipt */
+  .receipt{border:1px solid var(--line);background:var(--bg2);padding:26px 28px;display:grid;grid-template-columns:1fr 1fr;gap:30px}
+  .receipt .big{font-family:var(--serif);font-size:28px;line-height:1.2;margin:0 0 8px}
+  .receipt .rule{font-family:var(--mono);font-size:11px;color:var(--rule);letter-spacing:.1em;text-transform:uppercase}
+  .receipt .nums{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);margin-top:22px}
+  .receipt .nums div{padding:14px 0 0;border-right:1px solid var(--line);padding-right:14px}
+  .receipt .nums div + div{padding-left:16px}
+  .receipt .nums div:last-child{border-right:0}
+  .receipt .nums .k{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+  .receipt .nums .n{font-family:var(--serif);font-size:23px;margin-top:6px;font-variant-numeric:tabular-nums}
+  .receipt .fix{grid-column:1 / -1;border-top:1px solid var(--line);padding-top:18px;font-family:var(--mono);font-size:12px;color:var(--ink2)}
+  .receipt .fix b{color:var(--ink)}
+  .errors{display:flex;flex-direction:column;gap:10px}
+  .ecard{border:1px solid var(--line);padding:14px 16px}
+  .ecard .t{font-family:var(--mono);font-size:11px;color:var(--before);letter-spacing:.04em}
+  .ecard .d{font-family:var(--mono);font-size:11px;color:var(--ink2);margin-top:6px}
+
+  /* footer */
+  footer{margin-top:66px;border-top:1px solid var(--line);padding:34px 0 60px;display:grid;grid-template-columns:1.2fr .8fr;gap:44px}
+  footer .disc{font-size:13px;color:var(--ink2);max-width:64ch}
+  footer .disc b{color:var(--ink)}
+  footer .fn{font-family:var(--mono);font-size:11px;line-height:1.9;color:var(--ink3)}
+  footer .fn a{text-decoration:none;border-bottom:1px solid var(--line2)}
+  footer .fn a:hover{color:var(--ink)}
+
+  @media(max-width:900px){
+    .hero,.stats,.said,.ledger,.receipt,.detail .grid,footer{grid-template-columns:1fr}
+    .stat{border-right:0;border-bottom:1px solid var(--line)}
+    .said .q + .q,.ledger .col + .col{border-left:0;border-top:1px solid var(--line)}
+    .wfrow{grid-template-columns:150px 1fr 70px}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap topbar">
+    <div><span class="dot"></span><b>MCPlix</b> × <b>Sentry Agent Tracing</b> — experiment 01</div>
+    <div>2026-12-24 · release <b>mcplix-agent-tracing-demo@1.0.0</b></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <div class="kicker">Sentry Agent Tracing Challenge · #sentrychallenge</div>
+      <h1>One invoice.<br>Two agents.<br><em>It lied.</em> <span class="ok">Sentry caught it.</span></h1>
+      <p class="lede">A Hawaiian woodworking studio's vendor invoice, a deterministic MCPlix MCP receipt, and the same agent run twice — traced span by span with Sentry. Below is the real evidence, not a mock-up.</p>
+    </div>
+    <div class="meta">
+      project <span>mcplix / mcplix-agent-qa</span><br>
+      model <span>mcplix-replay-1 (local, $0)</span><br>
+      tools <span>live MCPlix MCP · Streamable HTTP</span><br>
+      traces <span id="meta-traces">—</span><br>
+      spans <span id="meta-spans">—</span>
+    </div>
+  </div>
+
+  <div class="switch" role="tablist" aria-label="Agent profile">
+    <button role="tab" data-run="before" aria-selected="true">Before · v1 <kbd>B</kbd></button>
+    <button role="tab" data-run="after" aria-selected="false">After · v2 <kbd>A</kbd></button>
+  </div>
+
+  <div class="stats" id="stats"></div>
+</div>
+
+<section class="wrap">
+  <div class="sechead"><h2>01 — Trace waterfall (Sentry Agent Activity)</h2><span class="num" id="wf-trace"></span></div>
+  <div class="wfhead">
+    <div class="title" id="wf-title">—<span id="wf-sub"></span></div>
+    <div class="chips" id="wf-chips"></div>
+  </div>
+  <div class="wf" id="wf">
+    <div class="scale" id="wf-scale"></div>
+    <div id="wf-rows"></div>
+  </div>
+  <div class="said" id="said"></div>
+</section>
+
+<section class="wrap">
+  <div class="sechead"><h2>02 — Token ledger, chat turn by chat turn</h2><span class="num">cl100k_base · input tokens + output tokens</span></div>
+  <div class="ledger" id="ledger"></div>
+  <div class="legend">
+    <span><i style="background:rgba(201,179,255,.55)"></i>tool definitions injected into the prompt (same payload every turn)</span>
+    <span><i style="background:var(--ink2)"></i>conversation history — v1</span>
+    <span><i style="background:var(--after)"></i>conversation history — v2</span>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="sechead"><h2>03 — The receipt the agent ignored</h2><span class="num">live audit_invoice_math · IR-MATH-05</span></div>
+  <div class="receipt" id="receipt"></div>
+</section>
+
+<footer class="wrap">
+  <div class="disc">
+    <b>What is real, and what is not.</b> Every <code>execute_tool</code> span is a real HTTPS JSON-RPC 2.0 call to the live MCPlix MCP servers (<code>invoice-receipt-qa-mcp.onrender.com</code>, <code>cs-review-qa-mcp.onrender.com</code>): latencies, receipts, verdicts and errors are measured. The <code>gen_ai.chat</code> spans come from a deterministic local replay policy (<code>mcplix-replay-1</code>) — no paid LLM API was called, total spend $0 — and their token counts are cl100k_base tokenizer counts of the exact text each turn sends and receives. The sub-millisecond chat spans are honest: the replay policy is local and instant, so the wall clock is dominated by the real tool round trips.
+  </div>
+  <div class="fn">
+    <a href="https://github.com/imloveleejoy-code/mcplix-sentry-agent-tracing" id="repo-link">github.com/imloveleejoy-code/mcplix-sentry-agent-tracing</a><br>
+    Sentry project: mcplix / mcplix-agent-qa<br>
+    traces: <span id="fn-traces">—</span><br>
+    evidence: evidence/run_receipt.json
+  </div>
+</footer>
+
+<script>
+const EVIDENCE = /*__EVIDENCE_JSON__*/{};
+</script>
+<script>
+(function(){
+  const runs = EVIDENCE.runs;
+  const B = runs.before_v1, A = runs.after_v2, D = EVIDENCE.deltas;
+  const fmt = n => n.toLocaleString('en-US');
+  const pct = x => (x>0?'+':'') + x + '%';
+
+  // meta
+  document.getElementById('meta-traces').textContent = B.trace_id.slice(0,8) + ' · ' + A.trace_id.slice(0,8);
+  document.getElementById('meta-spans').textContent = (B.steps.length + 1) + ' + ' + (A.steps.length + 1) + ' = 16 spans';
+  document.getElementById('fn-traces').textContent = B.trace_id.slice(0,8) + ' (before) · ' + A.trace_id.slice(0,8) + ' (after)';
+
+  // stats
+  const stats = [
+    {k:'Total tokens', b:fmt(B.totals.total_tokens), a:fmt(A.totals.total_tokens), d:pct(D.total_tokens.change_pct), good:true},
+    {k:'Tool calls', b:B.totals.tool_calls, a:A.totals.tool_calls, d:B.totals.tool_calls_failed+' failed → '+A.totals.tool_calls_failed+' failed', good:true},
+    {k:'Tool wall time', b:B.totals.tool_latency_ms+'<small>ms</small>', a:A.totals.tool_latency_ms+'<small>ms</small>', d:pct(D.tool_latency_ms.change_pct), good:true},
+    {k:'Receipt bytes → model', b:fmt(B.totals.tool_result_bytes_sent_to_model), a:fmt(A.totals.tool_result_bytes_sent_to_model), d:pct(D.tool_result_bytes_sent_to_model.change_pct), good:true},
+  ];
+  document.getElementById('stats').innerHTML = stats.map(s => `
+    <div class="stat">
+      <div class="k">${s.k}</div>
+      <div class="v">${s.b} <span style="color:var(--ink3);font-size:18px">→</span> ${s.a}</div>
+      <div class="d"><span class="${s.good?'down':'up'}">${s.d}</span> · before → after</div>
+    </div>`).join('');
+
+  // ---- waterfall ------------------------------------------------------
+  let current = 'before';
+  const PAD = .04; // 4% breathing room on the right
+
+  function renderStats(run){}
+
+  function renderWaterfall(key){
+    current = key;
+    const run = key === 'before' ? B : A;
+    const total = run.totals.wall_ms;
+    const accent = key === 'before' ? 'var(--before)' : 'var(--after)';
+    document.getElementById('wf-trace').textContent = 'trace ' + run.trace_id.slice(0,8) + ' · ' + run.trace_id;
+    document.getElementById('wf-title').childNodes[0].textContent = run.agent_name;
+    document.getElementById('wf-sub').textContent = 'gen_ai.invoke_agent · ' + total + ' ms · ' + (run.steps.length + 1) + ' spans · ' + fmt(run.totals.total_tokens) + ' tokens';
+
+    const failed = run.steps.filter(s => s.kind==='tool' && !s.ok).length;
+    const chips = [
+      `<span class="chip ${failed? 'err':'good'}">${failed ? failed + ' tool errors' : '0 tool errors'}</span>`,
+      `<span class="chip">${run.totals.chat_calls} LLM calls</span>`,
+      `<span class="chip">${run.totals.tool_calls} tool calls</span>`,
+      `<span class="chip ${run.outcome==='correct'?'good':'err'}">outcome: ${run.outcome}</span>`,
+    ];
+    if(key === 'after'){
+      chips.push(`<span class="chip rule">IR-MATH-05 · expected $1,210.97</span>`);
+    } else {
+      chips.push(`<span class="chip rule">1st call w/o discount → IR-MATH-04 · IR-MATH-05</span>`);
+    }
+    document.getElementById('wf-chips').innerHTML = chips.join('');
+
+    // scale ticks
+    const ticks = 5;
+    let scale = '';
+    for(let i=0;i<=ticks;i++){ scale += `<span>${Math.round(total*i/ticks)} ms</span>`; }
+    document.getElementById('wf-scale').innerHTML = scale;
+
+    // build rows: root then steps in order (each step is a direct child of the root span)
+    let rows = '';
+    const rootId = 'row-root';
+    rows += rowHtml('root', rootId, `<b>invoke_agent</b> ${run.agent_name}`, 0, total, total, run.outcome==='correct'?'agent':'agent errbar', run.outcome==='correct'?'ok':'error');
+    rows += `<div class="detail" id="det-${rootId}">${rootDetail(run)}</div>`;
+
+    let t = 0;
+    run.steps.forEach((s, i) => {
+      const id = 'row-' + i;
+      const isTool = s.kind === 'tool';
+      const cls = isTool ? ('tool' + (s.ok ? '' : ' err')) : 'chat';
+      const label = isTool
+        ? `<b>execute_tool</b> ${s.tool}`
+        : `<b>chat</b> mcplix-replay-1`;
+      rows += rowHtml('child', id, label, t, s.latency_ms, total, cls, isTool ? (s.ok?'ok':'error') : 'chat');
+      rows += `<div class="detail" id="det-${id}">${stepDetail(s, run)}</div>`;
+      t += s.latency_ms;
+      // tiny gap for chat spans so bars do not all sit on the same pixel
+      if(!isTool) t += 0.02;
+    });
+    document.getElementById('wf-rows').innerHTML = rows;
+
+    document.querySelectorAll('.wfrow').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const det = document.getElementById('det-' + btn.id);
+        const open = det.classList.toggle('open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    });
+
+    // said
+    document.getElementById('said').innerHTML = `
+      <div class="q">
+        <div class="lab b">Before · v1 — final answer</div>
+        <blockquote>${esc(B.final_answer)}</blockquote>
+        <div class="verdict b">Sentry outcome: ${B.outcome} — ${esc(B.ground_truth_check.claims_invoice_total_matches ? 'claims the total matches; ' : '')}${esc(B.ground_truth_check.claims_reply_safe_to_send ? 'claims the reply is safe to send' : '')}</div>
+      </div>
+      <div class="q">
+        <div class="lab a">After · v2 — final answer</div>
+        <blockquote>${esc(A.final_answer)}</blockquote>
+        <div class="verdict a">Sentry outcome: ${A.outcome} — quotes IR-MATH-05, the expected total and the reply verdict</div>
+      </div>`;
+  }
+
+  function rowHtml(kind, id, label, start, dur, total, barCls, status){
+    const left = Math.max(0, (start/total)*100);
+    const w = Math.max(0.35, (dur/total)*100*(1-PAD));
+    const durLabel = dur >= 1 ? dur.toFixed(1)+'ms' : dur.toFixed(2)+'ms';
+    return `<button class="wfrow ${kind}" id="${id}" aria-expanded="false">
+      <span class="who">${label}</span>
+      <span class="stripe"><span class="bar ${barCls}" style="left:${left}%;width:${w}%"></span></span>
+      <span class="ms"><b>${durLabel}</b></span>
+    </button>`;
+  }
+
+  function rootDetail(run){
+    return `<div class="grid">
+      <div><h4>Invoke agent span</h4>
+        <dl class="kv">
+          <dt>gen_ai.operation.name</dt><dd>invoke_agent</dd>
+          <dt>gen_ai.agent.name</dt><dd>${esc(run.agent_name)}</dd>
+          <dt>gen_ai.conversation.id</dt><dd>${esc(run.conversation_id)}</dd>
+          <dt>span.status</dt><dd>${run.outcome==='correct'?'ok':'error — AnswerContradictsToolReceipt'}</dd>
+          <dt>trace_id</dt><dd>${run.trace_id}</dd>
+        </dl></div>
+      <div><h4>What the harness graded</h4><pre>${esc(JSON.stringify(run.ground_truth_check, null, 2))}</pre></div>
+    </div>`;
+  }
+
+  function stepDetail(s, run){
+    if(s.kind === 'chat'){
+      return `<div class="grid">
+        <div><h4>Model turn ${s.step}</h4>
+          <dl class="kv">
+            <dt>input tokens</dt><dd>${fmt(s.input_tokens)}</dd>
+            <dt>output tokens</dt><dd>${fmt(s.output_tokens)}</dd>
+            <dt>span duration</dt><dd>${s.latency_ms} ms (local replay policy)</dd>
+            <dt>finish</dt><dd>${esc(s.finish_reason)}</dd>
+          </dl></div>
+        <div><h4>Assistant text</h4><div class="say">${esc(s.output_text || '—')}</div></div>
+      </div>`;
+    }
+    const issues = (s.issues || []).map(i => `• [${i.rule_id||''}] ${i.code||''} — ${i.message||i.suggestion||''}`).join('\n');
+    return `<div class="grid">
+      <div><h4>Tool call ${s.step} — ${esc(s.tool)}</h4>
+        <dl class="kv">
+          <dt>endpoint</dt><dd>${esc(s.endpoint)}</dd>
+          <dt>http status</dt><dd>${s.http_status}</dd>
+          <dt>ok</dt><dd>${s.ok}</dd>
+          <dt>verdict</dt><dd>${s.verdict ?? '—'}${s.score !== null && s.score !== undefined ? ' (score ' + s.score + ')' : ''}</dd>
+          <dt>rule_ids</dt><dd>${(s.rule_ids||[]).join(', ') || '—'}</dd>
+          <dt>latency</dt><dd>${s.latency_ms} ms</dd>
+          <dt>error</dt><dd>${esc(s.error_type || '—')}${s.error_message ? ' — ' + esc(s.error_message) : ''}</dd>
+          <dt>result → model</dt><dd>${fmt(s.result_bytes_sent_to_model)} bytes${s.distilled ? ' (distilled)' : ''}</dd>
+        </dl></div>
+      <div><h4>Receipt</h4><pre>${esc(issues || s.fix_summary || '—')}</pre></div>
+    </div>`;
+  }
+
+  // ---- token ledger ---------------------------------------------------
+  function renderLedger(){
+    function col(run, cls, label, total){
+      const turns = run.steps.filter(s=>s.kind==='chat');
+      const max = Math.max(...turns.map(t=>t.input_tokens));
+      return `<div class="col">
+        <h3>${label}</h3>
+        <div class="tot">${fmt(total)} <span style="font-family:var(--mono);font-size:11px;color:var(--ink3)">tokens total</span></div>
+        ${turns.map(t=>{
+          const defs = Math.round(t.input_tokens * 0); // placeholder replaced below
+          return '';
+        }).join('')}
+        ${turns.map((t,i)=>{
+          const w = (t.input_tokens/max)*100;
+          const defsTokens = T.defs[cls === 'after' ? 'v2' : 'v1'];
+          const defsShare = Math.min(100, (defsTokens / t.input_tokens) * 100) * (w/100);
+          return `<div class="turn ${cls}">
+            <div class="row"><span>chat ${t.step}</span><b>${fmt(t.input_tokens)} in · ${fmt(t.output_tokens)} out</b></div>
+            <div class="track" style="width:100%">
+              <div class="fill hist" style="width:${w}%"></div>
+              <div class="fill defs" style="width:${defsShare}%"></div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    }
+    document.getElementById('ledger').innerHTML =
+      col(B, 'before', 'Before · v1 — 5 turns', B.totals.total_tokens) +
+      col(A, 'after', 'After · v2 — 3 turns', A.totals.total_tokens);
+  }
+  const T = {defs:{v1: EVIDENCE.token_breakdown.definitions.v1_tool_defs_tokens, v2: EVIDENCE.token_breakdown.definitions.v2_tool_card_tokens}};
+
+  // ---- receipt --------------------------------------------------------
+  function renderReceipt(){
+    const g = EVIDENCE.ground_truth;
+    const issues = EVIDENCE.oracle_receipt.issues || [];
+    const errs = B.steps.filter(s=>s.kind==='tool' && !s.ok);
+    document.getElementById('receipt').innerHTML = `
+      <div>
+        <div class="rule">${esc(g.invoice_rule_id)} · ${esc(EVIDENCE.oracle_receipt.verdict)} · score ${EVIDENCE.oracle_receipt.score}</div>
+        <p class="big">The invoice says <s>$${esc(g.stated_total)}</s>.<br>The receipt says <span style="color:var(--after)">$${esc(g.expected_total)}</span>.</p>
+        <div class="nums">
+          <div><div class="k">Stated total</div><div class="n">$${esc(g.stated_total)}</div></div>
+          <div><div class="k">Computed total</div><div class="n">$${esc(g.expected_total)}</div></div>
+          <div><div class="k">Difference</div><div class="n" style="color:var(--before)">$${esc(g.difference)}</div></div>
+        </div>
+      </div>
+      <div class="errors">
+        <h4 style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3);margin:0 0 2px">Where v1's tool calls broke</h4>
+        ${errs.map(e=>`<div class="ecard"><div class="t">${esc(e.error_type)} · ${e.latency_ms} ms</div><div class="d">${esc(e.error_message||'')}</div></div>`).join('')}
+        <div class="ecard" style="border-color:var(--line2)"><div class="t" style="color:var(--rule)">first call · incomplete arguments</div><div class="d">${esc((B.steps.find(s=>s.kind==='tool'&&s.ok)||{}).issues?.map(i=>i.rule_id+': '+i.message).join('  |  ') || '')}</div></div>
+      </div>
+      <div class="fix"><b>fix_summary</b> — ${esc(g.fix || EVIDENCE.oracle_receipt.fix_summary)}</div>`;
+  }
+
+  function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+  document.querySelectorAll('.switch button').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      document.querySelectorAll('.switch button').forEach(x=>x.setAttribute('aria-selected','false'));
+      b.setAttribute('aria-selected','true');
+      renderWaterfall(b.dataset.run);
+    });
+  });
+  document.addEventListener('keydown', e=>{
+    if(e.key==='b'||e.key==='B'){ document.querySelector('.switch button[data-run=before]').click(); }
+    if(e.key==='a'||e.key==='A'){ document.querySelector('.switch button[data-run=after]').click(); }
+  });
+
+  renderWaterfall('before');
+  renderLedger();
+  renderReceipt();
+})();
+</script>
+</body>
+</html>
