@@ -1,0 +1,1317 @@
+{
+ "audit_invoice_math": {
+  "name": "audit_invoice_math",
+  "description": "Audit one invoice or receipt's arithmetic with exact decimal math. Computes each line (qty x unit_price), the subtotal, discount, tax (from a rate and/or a stated amount), shipping, tip and the final total, then compares every stated value against the expected one within the currency's tolerance (default one minor unit: $0.01, KRW 1). Judge verdicts: 'pass' (all stated values match), 'needs_fix' (at least one discrepancy — each appears in issues[] with stated, expected, difference and a one-line fix naming the single field to change), 'unverified' (nothing to check, or a tax amount/line items that cannot be verified without more data). Use this tool for 'is this invoice's math right?', 'why doesn't this receipt add up?', 'is the tax on this invoice correct?', 'what should the total be?'. Do NOT use it to find the same charge twice (use detect_duplicate_charges), to judge whether a message is a scam (screen_invoice_fraud), to parse locale dates/amounts first (normalize_financial_fields) or to price a product (calc_margin_breakeven). Behavior: stateless and deterministic (same arguments -> identical receipt, no network, no LLM); everything is Decimal math, never binary floating point; money is returned as exact strings quantized to the currency's minor units (32 ISO 4217 codes; USD/EUR 2 decimals, KRW/JPY 0). Results are never rounded to whole dollars and never convert currencies. Errors come back as a receipt with status 'error', isError=true and error{code, message, field, details}. lang='ko' localizes messages, fixes and the summary; numbers, ids and codes do not change. Args: currency; line_items[{description?, qty, unit_price, line_total?}] (preferred, up to 500) or subtotal alone as the basis; optional subtotal, discount{type: percent|amount, value, stated_amount?}, tax_rate (%), tax_amount, tax_base (after_discount default | before_discount), taxable_shipping, shipping, tip, total, tolerance, rounding (half_up default | half_even), lang ('en'|'ko'), strict (true = a verdict of 'unverified' becomes a structured error 'unverified_blocked_in_strict_mode'). Returns: result{lines[], computed_subtotal, discount{...}, taxable_base, expected_tax, computed_total, formula, checks{performed, passed, failed, unverified}, summary}, issues[], fix_summary, rule_ids (IR-MATH-01..06, IR-TOL-01, IR-CUR-01), warnings, pricing metadata.",
+  "inputSchema": {
+   "type": "object",
+   "description": "Audit the arithmetic of one invoice or receipt with exact decimal arithmetic. Provide line_items (each with qty and unit_price, optional description and line_total) and/or subtotal, plus whichever stated values appear on the document: subtotal, discount ({type: 'percent'|'amount', value, stated_amount?}), tax_rate and/or tax_amount, shipping, tip, total. Every stated value is compared with the computed value within tolerance (default one minor unit: $0.01, KRW 1 ...); mismatches come back in issues[] with the corrected value and a one-line fix, and result carries the full computed chain. Provide line_items (preferred) or at least subtotal.",
+   "examples": [
+    {
+     "currency": "USD",
+     "line_items": [
+      {
+       "description": "Design service (10 hrs)",
+       "qty": 10,
+       "unit_price": "125.00",
+       "line_total": "1250.00"
+      },
+      {
+       "description": "Rush fee",
+       "qty": 1,
+       "unit_price": "150",
+       "line_total": "150.00"
+      }
+     ],
+     "subtotal": "1400.00",
+     "discount": {
+      "type": "percent",
+      "value": "10",
+      "stated_amount": "140.00"
+     },
+     "tax_rate": "8.25",
+     "tax_amount": "103.95",
+     "shipping": "0",
+     "tip": "0",
+     "total": "1363.95"
+    },
+    {
+     "currency": "USD",
+     "line_items": [
+      {
+       "description": "Coffee beans (2 lb)",
+       "qty": "2",
+       "unit_price": "18.50",
+       "line_total": "37.00"
+      },
+      {
+       "description": "Shipping",
+       "qty": "1",
+       "unit_price": "5.00",
+       "line_total": "5.00"
+      }
+     ],
+     "tax_rate": "7.5"
+    },
+    {
+     "currency": "KRW",
+     "line_items": [
+      {
+       "description": "프린트 용지",
+       "qty": "5",
+       "unit_price": "3500",
+       "line_total": "17500"
+      }
+     ],
+     "subtotal": "17500",
+     "tax_rate": "10",
+     "tax_amount": "1750",
+     "total": "19250",
+     "lang": "ko"
+    }
+   ],
+   "properties": {
+    "currency": {
+     "type": "string",
+     "default": "USD",
+     "description": "ISO 4217 currency code that fixes the minor units and rounding (USD/EUR/GBP 2 decimals; KRW/JPY/VND/CLP 0 decimals; 32 codes supported). Amounts are never converted between currencies.",
+     "examples": [
+      "USD",
+      "EUR",
+      "KRW",
+      "JPY"
+     ]
+    },
+    "line_items": {
+     "type": "array",
+     "maxItems": 500,
+     "description": "Invoice lines. Each line's expected total = round(qty x unit_price). Give line_total to check a stated line total; omit it to compute. Omit line_items only when you have just a subtotal to check.",
+     "items": {
+      "type": "object",
+      "required": [
+       "qty",
+       "unit_price"
+      ],
+      "properties": {
+       "description": {
+        "type": "string",
+        "description": "Line label used in messages and fixes.",
+        "examples": [
+         "Design service",
+         "Coffee beans"
+        ]
+       },
+       "qty": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "description": "Quantity (plain decimal string or number; fractions allowed, e.g. 1.5 hours).",
+        "examples": [
+         1,
+         "2.5",
+         "10"
+        ]
+       },
+       "unit_price": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "description": "Unit price in the invoice currency (plain decimal string or number, no symbol).",
+        "examples": [
+         "125.00",
+         18.5,
+         3500
+        ]
+       },
+       "line_total": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "description": "Line total as printed on the invoice, to compare with qty x unit_price. Omit when you only want it computed.",
+        "examples": [
+         "1250.00",
+         "37.00"
+        ]
+       }
+      }
+     },
+     "examples": [
+      [
+       {
+        "description": "Design service",
+        "qty": 10,
+        "unit_price": "125.00",
+        "line_total": "1250.00"
+       }
+      ],
+      [
+       {
+        "description": "Coffee beans",
+        "qty": "2",
+        "unit_price": "18.50"
+       }
+      ]
+     ]
+    },
+    "subtotal": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "description": "Stated subtotal before discount and tax. Compared with the sum of line totals; when line_items is omitted it becomes the calculation basis (line items are then reported as unverified).",
+     "examples": [
+      "1400.00",
+      17500
+     ]
+    },
+    "discount": {
+     "type": "object",
+     "description": "Discount applied before tax: {type: 'percent'|'amount', value, stated_amount?}. For type='percent', value is the percentage (0-100) and computed discount = subtotal x value/100; add stated_amount to check a printed discount figure. For type='amount', value is the discount amount itself.",
+     "required": [
+      "type",
+      "value"
+     ],
+     "properties": {
+      "type": {
+       "type": "string",
+       "enum": [
+        "percent",
+        "amount"
+       ],
+       "description": "percent = value is a percentage of the subtotal; amount = value is a fixed reduction.",
+       "examples": [
+        "percent",
+        "amount"
+       ]
+      },
+      "value": {
+       "type": [
+        "string",
+        "number"
+       ],
+       "description": "Percentage (type='percent') or amount (type='amount').",
+       "examples": [
+        "10",
+        "25.00"
+       ]
+      },
+      "stated_amount": {
+       "type": [
+        "string",
+        "number"
+       ],
+       "description": "Discount amount printed on the invoice for a percent discount; checked against subtotal x value/100.",
+       "examples": [
+        "140.00"
+       ]
+      }
+     },
+     "examples": [
+      {
+       "type": "percent",
+       "value": "10",
+       "stated_amount": "140.00"
+      },
+      {
+       "type": "amount",
+       "value": "25.00"
+      }
+     ]
+    },
+    "tax_rate": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "description": "Tax rate in percent (0-100), e.g. 8.25 for 8.25%. Tax is computed on the taxable base (subtotal minus discount by default; see tax_base and taxable_shipping).",
+     "examples": [
+      "8.25",
+      10,
+      "7.5"
+     ]
+    },
+    "tax_amount": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "description": "Stated tax amount. When tax_rate is also given it is checked against rate x taxable base; when given alone it enters the total but is marked unverified because no rate was provided.",
+     "examples": [
+      "103.95",
+      1750
+     ]
+    },
+    "tax_base": {
+     "type": "string",
+     "enum": [
+      "after_discount",
+      "before_discount"
+     ],
+     "default": "after_discount",
+     "description": "Whether tax applies to the discounted subtotal ('after_discount', default, most US/EU/KR invoices) or to the subtotal before discount ('before_discount').",
+     "examples": [
+      "after_discount",
+      "before_discount"
+     ]
+    },
+    "taxable_shipping": {
+     "type": "boolean",
+     "default": false,
+     "description": "Set true when shipping is subject to tax in your jurisdiction; shipping is added to the taxable base before applying tax_rate.",
+     "examples": [
+      false,
+      true
+     ]
+    },
+    "shipping": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "default": 0,
+     "description": "Shipping or delivery charge (not taxed unless taxable_shipping=true).",
+     "examples": [
+      0,
+      "5.00"
+     ]
+    },
+    "tip": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "default": 0,
+     "description": "Tip or gratuity added after tax.",
+     "examples": [
+      0,
+      "10.00"
+     ]
+    },
+    "total": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "description": "Stated final total. Checked against subtotal - discount + tax + shipping + tip. Omit it to get the computed total (the receipt then warns that no total was stated).",
+     "examples": [
+      "1363.95",
+      "63.42"
+     ]
+    },
+    "tolerance": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "description": "Accepted absolute difference before a stated value counts as a mismatch. Default = one minor unit of the currency ($0.01, KRW 1). Use 0 for exact matching.",
+     "examples": [
+      "0.01",
+      "0.05",
+      0
+     ]
+    },
+    "rounding": {
+     "type": "string",
+     "enum": [
+      "half_up",
+      "half_even"
+     ],
+     "default": "half_up",
+     "description": "Commercial rounding for money: 'half_up' (default, .005 rounds up) or 'half_even' (banker's rounding).",
+     "examples": [
+      "half_up",
+      "half_even"
+     ]
+    },
+    "lang": {
+     "type": "string",
+     "enum": [
+      "en",
+      "ko"
+     ],
+     "default": "en",
+     "description": "Response language for messages, fixes, summaries and recommended actions: 'en' (English) or 'ko' (Korean). Numbers, codes, ids and enum values do not change.",
+     "examples": [
+      "en",
+      "ko"
+     ]
+    },
+    "strict": {
+     "type": "boolean",
+     "default": false,
+     "description": "When true, a verdict of 'unverified' (e.g. tax_amount without tax_rate, no line_items, or no stated values to compare) is returned as a structured error (isError=true, code unverified_blocked_in_strict_mode) instead of a receipt. Real discrepancies (verdict 'needs_fix') and clean audits (verdict 'pass') are returned normally.",
+     "examples": [
+      false,
+      true
+     ]
+    }
+   }
+  },
+  "outputSchema": {
+   "type": "object",
+   "description": "Invoice & Receipt QA deterministic JSON receipt (content[0].text and structuredContent are identical).",
+   "required": [
+    "tool",
+    "service",
+    "service_version",
+    "engine_version",
+    "request_id",
+    "status",
+    "verdict",
+    "score"
+   ],
+   "properties": {
+    "tool": {
+     "type": "string",
+     "description": "Tool name that produced this receipt (for an unknown-tool error the requested name is echoed)."
+    },
+    "service": {
+     "type": "string",
+     "enum": [
+      "invoice-receipt-qa"
+     ],
+     "description": "Service name (invoice-receipt-qa)."
+    },
+    "service_version": {
+     "type": "string",
+     "description": "Server / tool-layer version."
+    },
+    "engine_version": {
+     "type": "string",
+     "description": "Rule engine version."
+    },
+    "request_id": {
+     "type": "string",
+     "description": "Correlation id from X-Correlation-ID or generated per request."
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "ok",
+      "error"
+     ],
+     "description": "Receipt status. 'error' means isError=true and error{} is present."
+    },
+    "verdict": {
+     "type": "string",
+     "enum": [
+      "pass",
+      "needs_fix",
+      "unverified",
+      "error"
+     ],
+     "description": "Tool verdict. 'error' is used on error receipts."
+    },
+    "score": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100,
+     "description": "Tool-specific 0-100 score: audit = math match score (100 = all checks pass); duplicates = duplicate risk score (higher = riskier); fraud = fraud risk score (higher = riskier); normalize = parse confidence (100 = all resolved); margin = margin health vs target (100 = target met)."
+    },
+    "lang": {
+     "type": "string",
+     "enum": [
+      "en",
+      "ko"
+     ],
+     "description": "Response language echoed."
+    },
+    "strict": {
+     "type": "boolean",
+     "description": "Whether strict mode was requested."
+    },
+    "input": {
+     "type": "object",
+     "description": "Normalized arguments echoed back."
+    },
+    "result": {
+     "type": "object",
+     "description": "Invoice math audit: computed values, per-line comparisons, discount, tax and total checks, and a check summary.",
+     "properties": {
+      "currency": {
+       "type": "string",
+       "description": "ISO 4217 code used for rounding."
+      },
+      "minor_units": {
+       "type": "integer",
+       "description": "Decimal places of the currency (2 for USD/EUR, 0 for KRW/JPY)."
+      },
+      "rounding": {
+       "type": "string",
+       "enum": [
+        "half_up",
+        "half_even"
+       ],
+       "description": "Rounding mode applied to money."
+      },
+      "tolerance": {
+       "type": "string",
+       "description": "Accepted absolute difference per stated value (default one minor unit)."
+      },
+      "line_count": {
+       "type": "integer"
+      },
+      "lines": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "description": "One invoice line: inputs (qty, unit_price) plus the computed total and the comparison against the stated line_total.",
+        "properties": {
+         "index": {
+          "type": "integer",
+          "description": "1-based line number."
+         },
+         "description": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Line description echoed from the input."
+         },
+         "qty": {
+          "type": "string",
+          "description": "Quantity (decimal string)."
+         },
+         "unit_price": {
+          "type": "string",
+          "description": "Unit price (decimal string)."
+         },
+         "computed_line_total": {
+          "type": "string",
+          "description": "round(qty x unit_price) in currency minor units."
+         },
+         "stated_line_total": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "line_total given in the input, or null when omitted."
+         },
+         "difference": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "stated_line_total - computed_line_total, or null."
+         },
+         "status": {
+          "type": "string",
+          "enum": [
+           "pass",
+           "mismatch",
+           "computed"
+          ],
+          "description": "pass (within tolerance), mismatch, or computed (no line_total was stated)."
+         },
+         "fix": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "One-line correction when status='mismatch'."
+         }
+        }
+       },
+       "description": "Per-line results (empty when only subtotal was provided)."
+      },
+      "computed_subtotal": {
+       "type": "string",
+       "description": "Sum of the rounded line totals (or the stated subtotal when no lines were given)."
+      },
+      "stated_subtotal": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "subtotal_difference": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "subtotal_status": {
+       "type": "string",
+       "enum": [
+        "pass",
+        "mismatch",
+        "computed",
+        "basis"
+       ]
+      },
+      "discount": {
+       "type": "object",
+       "description": "Discount applied before tax: {type, value, computed_amount, stated_amount, difference, status, implied_percent}.",
+       "properties": {
+        "type": {
+         "type": "string",
+         "enum": [
+          "none",
+          "percent",
+          "amount"
+         ]
+        },
+        "value": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "Discount value as given (percent number or amount)."
+        },
+        "computed_amount": {
+         "type": "string",
+         "description": "Discount amount used in the calculation."
+        },
+        "stated_amount": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "stated_amount given for a percent discount, if any."
+        },
+        "difference": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "status": {
+         "type": "string",
+         "enum": [
+          "none",
+          "pass",
+          "mismatch",
+          "computed",
+          "applied"
+         ]
+        },
+        "implied_percent": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "Discount amount as % of the subtotal."
+        }
+       }
+      },
+      "tax_base": {
+       "type": "string",
+       "enum": [
+        "after_discount",
+        "before_discount"
+       ],
+       "description": "Whether tax was applied after or before the discount."
+      },
+      "taxable_base": {
+       "type": "string",
+       "description": "Amount the tax rate was applied to."
+      },
+      "tax_rate": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "Tax rate in percent, or null when only tax_amount was given."
+      },
+      "expected_tax": {
+       "type": "string",
+       "description": "Tax computed from tax_rate (or the stated tax when no rate was given)."
+      },
+      "stated_tax": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "Tax amount stated in the input, if any."
+      },
+      "tax_difference": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "tax_status": {
+       "type": "string",
+       "enum": [
+        "pass",
+        "mismatch",
+        "computed",
+        "unverified",
+        "none"
+       ],
+       "description": "unverified = tax_amount was given without a tax_rate to check it against."
+      },
+      "shipping": {
+       "type": "string"
+      },
+      "tip": {
+       "type": "string"
+      },
+      "taxable_shipping": {
+       "type": "boolean"
+      },
+      "computed_total": {
+       "type": "string",
+       "description": "subtotal - discount + tax + shipping + tip."
+      },
+      "stated_total": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "total_difference": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "total_status": {
+       "type": "string",
+       "enum": [
+        "pass",
+        "mismatch",
+        "computed"
+       ]
+      },
+      "formula": {
+       "type": "string",
+       "description": "Arithmetic chain for the computed total, e.g. '59.97 - 6.00 + 4.45 + 0.00 + 0.00 = 58.42'."
+      },
+      "checks": {
+       "type": "object",
+       "description": "Check tally: {performed, passed, failed, unverified}.",
+       "properties": {
+        "performed": {
+         "type": "integer"
+        },
+        "passed": {
+         "type": "integer"
+        },
+        "failed": {
+         "type": "integer"
+        },
+        "unverified": {
+         "type": "integer"
+        }
+       }
+      },
+      "checks_performed": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Labels of the values that were compared (e.g. 'line_items[0].line_total', 'subtotal', 'tax_amount', 'total')."
+      },
+      "checks_unverified": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Labels of checks that could not be verified (missing tax_rate, missing line_items, no stated values ...)."
+      },
+      "summary": {
+       "type": "string",
+       "description": "Human-readable audit summary in the requested lang."
+      }
+     }
+    },
+    "issues": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "description": "One finding in issues[]: a math discrepancy, a suspected duplicate charge, a fraud red flag, an unresolved normalized field or a margin warning. Tool-specific extra keys (stated, expected, evidence, weight ...) are allowed.",
+      "required": [
+       "code",
+       "severity",
+       "message"
+      ],
+      "properties": {
+       "code": {
+        "type": "string",
+        "description": "Machine-readable issue code, e.g. line_total_mismatch, tax_mismatch, duplicate_charge_suspected, bank_account_change, ambiguous_date, below_target_margin.",
+        "examples": [
+         "line_total_mismatch",
+         "exact_duplicate",
+         "bank_account_change"
+        ]
+       },
+       "rule_id": {
+        "type": "string",
+        "description": "Rule id the finding relies on (IR-*); the same id appears in rule_ids."
+       },
+       "severity": {
+        "type": "string",
+        "enum": [
+         "high",
+         "medium",
+         "low",
+         "info"
+        ],
+        "description": "How urgently to act: high = fix / do not pay, medium = verify, low = informational warning."
+       },
+       "field": {
+        "type": "string",
+        "description": "Input path or field id the issue points at (e.g. 'line_items[1].line_total', 'transactions[3]', 'fields[0]', 'sale_price')."
+       },
+       "id": {
+        "type": "string",
+        "description": "normalize_financial_fields field id."
+       },
+       "index": {
+        "type": "integer",
+        "description": "1-based line index for line-level findings."
+       },
+       "stated": {
+        "type": "string",
+        "description": "Value stated on the invoice (exact decimal string)."
+       },
+       "expected": {
+        "type": "string",
+        "description": "Value computed by the rule (exact decimal string)."
+       },
+       "difference": {
+        "type": "string",
+        "description": "stated - expected as an exact decimal string."
+       },
+       "evidence": {
+        "type": "string",
+        "description": "Matched text snippet or address that triggered a fraud signal."
+       },
+       "weight": {
+        "type": "integer",
+        "description": "Fraud signal weight added to the risk score."
+       },
+       "category": {
+        "type": "string",
+        "description": "Fraud signal category: pressure, payment_details, payment_method, identity, technical, amount."
+       },
+       "message": {
+        "type": "string",
+        "description": "Plain-language finding in the requested lang."
+       },
+       "fix": {
+        "type": "string",
+        "description": "One-line correction or recommended action in the requested lang."
+       }
+      },
+      "additionalProperties": true
+     },
+     "description": "Findings in the requested lang: discrepancies, suspected duplicates, fraud red flags, unresolved fields or margin warnings."
+    },
+    "fix_summary": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "One-line summary of the corrections or next step in the requested lang, or null when nothing needs fixing."
+    },
+    "rule_ids": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Rule ids used (IR-*)."
+    },
+    "rules": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "Plain-text text of every rule id in rule_ids."
+    },
+    "warnings": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Human-readable warnings in the requested lang (rounding, missing context, strict hints)."
+    },
+    "error": {
+     "type": "object",
+     "description": "Structured error for invalid arguments, unsupported values or a strict=true block.",
+     "required": [
+      "code",
+      "message"
+     ],
+     "properties": {
+      "code": {
+       "type": "string",
+       "description": "Machine-readable error code: missing_field, invalid_value, invalid_decimal, value_out_of_range, unsupported_currency, empty_input, too_many_items, text_too_short, text_too_long, invalid_date, invalid_email, invalid_domain, discount_exceeds_subtotal, conflicting_inputs, duplicate_field_id, fee_rate_too_high, unattainable_margin, unknown_tool; strict blocks: unverified_blocked_in_strict_mode, unverified_duplicate_blocked_in_strict_mode, fraud_risk_blocked_in_strict_mode, unverified_fields_blocked_in_strict_mode, margin_floor_blocked_in_strict_mode.",
+       "examples": [
+        "unsupported_currency",
+        "value_out_of_range",
+        "fraud_risk_blocked_in_strict_mode"
+       ]
+      },
+      "message": {
+       "type": "string",
+       "description": "Human-readable explanation of the error (in the requested lang when available)."
+      },
+      "field": {
+       "type": "string",
+       "description": "Argument path that caused the error (e.g. 'line_items[1].line_total')."
+      },
+      "details": {
+       "type": "object",
+       "description": "Optional machine-readable context: allowed values, supported currencies, computed values, unverified checks."
+      }
+     }
+    },
+    "free_taste": {
+     "type": "object",
+     "description": "Free-taste quota metadata (display only)."
+    },
+    "upgrade": {
+     "type": "object",
+     "description": "Invoice QA bundle pricing envelope (display only)."
+    }
+   },
+   "additionalProperties": true
+  },
+  "annotations": {
+   "title": "Audit Invoice Math (Decimal-Exact Line, Tax & Total Check)",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ "audit_cs_reply": {
+  "name": "audit_cs_reply",
+  "description": "Audit a customer-service or review reply draft before sending it — the pre-send safety gate for outbound replies. It scans the draft text for five failure classes: customer PII left in the reply (email, phone, order number, address, card digits, SSN/Korean RRN, account, IP); unconditional refund/compensation promises ('full refund', 'store credit', 무료 교환) where qualifying wording lowers the finding to advisory; definitive legal, medical or regulatory statements (liability admission, legal threats, cure/prevention claims, FDA/HIPAA claims); hostile or blaming language, ALL CAPS shouting, excessive exclamation marks or emoji; and missing required elements (apology, next step, contact — configurable). It is different from check_tone_brand (brand voice, length, emoji and SLA wording on any text) and detect_spam_review (incoming review genuineness): call audit_cs_reply when deciding whether a human or agent may press Send. When to call this tool: 'is this refund reply safe to send?', 'does this review reply leak the customer's phone number?', 'check this apology before I post it', '답장 보내기 전에 개인정보나 환불 약속 있는지 확인해줘', '이 답글 발송해도 돼?' When NOT to call: if you only need a PII-masked copy of text for a log or LLM prompt, call redact_pii instead; if the question is whether an incoming review is fake, call detect_spam_review; if you need refund eligibility, call check_refund_eligibility; if you only need brand-voice/length checks with custom brand terms, call check_tone_brand. Args: draft (required, 1-20,000 chars, never echoed back); optional context (general|complaint|review_reply|refund_request|return_request|shipping_delay); optional required_elements (subset of apology, next_step, contact; default all three, [] to disable); optional business_contact (business-owned email/phone excluded from PII flags); lang ('en'|'ko'); strict (true = needs_fix becomes structured error reply_needs_fix with the full result in details). Returns: verdict pass|needs_fix, score 0-100 (100 - deductions: high 30, medium 15, low 5; pass needs score >= 80, no high or medium issue and no missing element), issue_count, issues[{rule_id, code, category, severity, message, suggestion, evidence, count?}] with localized fixes and masked PII samples, missing_elements, pii_detected + pii_count, score_breakdown, top_fix, fixes, summary, warnings, rule_ids (CR-REPLY-01..06), rules, engine_version and pricing metadata. Deterministic, read-only, idempotent, Python stdlib only, no LLM, no network; tools/call is rate limited to 60 calls/60 s per IP and first 3 calls per UTC day are free.",
+  "inputSchema": {
+   "type": "object",
+   "description": "Audit a customer-service or review reply draft before it is sent. Deterministic rule checks for: (1) customer PII left in the draft (email, phone, order number, address, card digits, SSN/Korean RRN, account, IP); (2) unconditional refund/compensation promises ('full refund', 'store credit', 무료 교환 ...) — qualifying wording ('subject to approval', 'after inspection') lowers the finding to advisory; (3) definitive legal/medical/regulatory statements (liability admission, legal threats, cure claims, FDA/HIPAA claims); (4) hostile or blaming tone, ALL CAPS shouting, excessive exclamation marks or emoji; (5) missing required elements — apology, next step, contact (configurable via required_elements). Returns verdict pass|needs_fix, a 0-100 safety score (higher is safer), grouped issues with localized fixes, missing_elements, PII types/count (values are masked/never echoed) and score_breakdown.",
+   "examples": [
+    {
+     "draft": "Hi John, your email john.doe@example.com and order #12345 were received. We will give you a full refund. Calm down and wait.",
+     "context": "complaint",
+     "lang": "en"
+    },
+    {
+     "draft": "Dear John, I'm very sorry about the delay with your order. We will check with our fulfillment team and email you an update within 24 hours. Please reply to this message or contact our support team if you have any questions.",
+     "context": "complaint",
+     "lang": "en"
+    },
+    {
+     "draft": "안녕하세요 고객님, 배송 지연으로 불편을 드려 죄송합니다. 담당팀에서 확인 후 24시간 이내에 이메일로 안내드리겠습니다. 추가 문의는 고객센터로 연락 부탁드립니다.",
+     "context": "complaint",
+     "lang": "ko"
+    }
+   ],
+   "required": [
+    "draft"
+   ],
+   "properties": {
+    "draft": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 20000,
+     "description": "The reply text that would be sent to the customer or posted as a review reply (1-20,000 characters). It is never echoed back in the receipt (only draft_chars + draft_sha256).",
+     "examples": [
+      "Dear Kim, I'm sorry for the inconvenience. We will email you within 24 hours. Contact support@example.com for help."
+     ]
+    },
+    "context": {
+     "type": "string",
+     "enum": [
+      "general",
+      "complaint",
+      "review_reply",
+      "refund_request",
+      "return_request",
+      "shipping_delay"
+     ],
+     "default": "general",
+     "description": "Reply context: general, complaint, review_reply, refund_request, return_request or shipping_delay. Echoed back and used as a label; it does not change the rules or the default required elements.",
+     "examples": [
+      "complaint",
+      "review_reply",
+      "refund_request"
+     ]
+    },
+    "required_elements": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "apology",
+       "next_step",
+       "contact"
+      ]
+     },
+     "default": [
+      "apology",
+      "next_step",
+      "contact"
+     ],
+     "description": "Elements that must be present: 'apology' (sorry/죄송 ...), 'next_step' (we will .../확인 후 ...), 'contact' (support email/phone/chat/'contact us', a business_contact match, or an email/phone in the draft). Defaults to all three; pass [] to disable, e.g. for a simple thank-you reply.",
+     "examples": [
+      [
+       "apology",
+       "next_step",
+       "contact"
+      ],
+      [
+       "apology",
+       "next_step"
+      ],
+      []
+     ]
+    },
+    "business_contact": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 200,
+     "description": "Optional business-owned contact string (e.g. 'support@shop.com') that should NOT be flagged as leaked PII and satisfies the 'contact' element when present in the draft. Customer PII is still flagged.",
+     "examples": [
+      "support@shop.com",
+      "고객센터 1588-0000"
+     ]
+    },
+    "lang": {
+     "type": "string",
+     "enum": [
+      "en",
+      "ko"
+     ],
+     "default": "en",
+     "description": "Response language for issue messages, suggestions, reasons and summaries: 'en' (English) or 'ko' (Korean). Codes, rule ids and numbers do not change.",
+     "examples": [
+      "en",
+      "ko"
+     ]
+    },
+    "strict": {
+     "type": "boolean",
+     "default": false,
+     "description": "When true, a non-clean outcome becomes a structured error (isError=true) instead of a receipt: audit_cs_reply -> reply_needs_fix; detect_spam_review -> review_flagged; check_refund_eligibility -> refund_not_eligible (anything other than 'eligible'); redact_pii -> pii_detected; check_tone_brand -> tone_needs_fix. The error details carry the full result. Default false returns the honest receipt.",
+     "examples": [
+      false,
+      true
+     ]
+    }
+   }
+  },
+  "outputSchema": {
+   "type": "object",
+   "description": "CS & Review Safety QA deterministic JSON receipt (content[0].text and structuredContent are identical).",
+   "required": [
+    "tool",
+    "service",
+    "service_version",
+    "engine_version",
+    "request_id",
+    "status"
+   ],
+   "properties": {
+    "tool": {
+     "type": "string",
+     "description": "Tool name that produced this receipt (one of the five QA tools; for an unknown-tool error the requested name is echoed)."
+    },
+    "service": {
+     "type": "string",
+     "enum": [
+      "cs-review-qa"
+     ],
+     "description": "Service name (cs-review-qa)."
+    },
+    "service_version": {
+     "type": "string",
+     "description": "Server / tool-layer version."
+    },
+    "engine_version": {
+     "type": "string",
+     "description": "CS review QA engine version."
+    },
+    "request_id": {
+     "type": "string",
+     "description": "Correlation id from X-Correlation-ID or generated per request."
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "ok",
+      "error"
+     ],
+     "description": "Receipt status. 'error' means isError=true and error{} is present."
+    },
+    "lang": {
+     "type": "string",
+     "enum": [
+      "en",
+      "ko"
+     ],
+     "description": "Response language echoed."
+    },
+    "strict": {
+     "type": "boolean",
+     "description": "Whether strict mode was requested."
+    },
+    "input": {
+     "type": "object",
+     "description": "Normalized arguments echoed back (draft/review text is represented by length + sha256 prefix, never echoed raw)."
+    },
+    "result": {
+     "type": "object",
+     "description": "Reply audit result: verdict pass|needs_fix, safety score 0-100 (higher is safer), grouped issues with fixes, missing required elements and PII summary.",
+     "required": [
+      "verdict",
+      "score",
+      "issue_count",
+      "issues",
+      "missing_elements",
+      "pii_detected",
+      "pii_count",
+      "score_breakdown",
+      "top_fix",
+      "fixes",
+      "summary",
+      "disclaimer"
+     ],
+     "properties": {
+      "verdict": {
+       "type": "string",
+       "enum": [
+        "pass",
+        "needs_fix"
+       ],
+       "description": "pass only when score >= 80, no high- or medium-severity issue and no missing required element."
+      },
+      "score": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100,
+       "description": "100 minus deductions (high -30, medium -15, low -5), floor 0."
+      },
+      "issue_count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "issues": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "description": "One finding from a pre-send reply audit or tone/brand check.",
+        "required": [
+         "rule_id",
+         "code",
+         "category",
+         "severity",
+         "message",
+         "suggestion",
+         "evidence"
+        ],
+        "properties": {
+         "rule_id": {
+          "type": "string",
+          "description": "Rule id (CR-REPLY-01..06, CR-TONE-01..06).",
+          "examples": [
+           "CR-REPLY-01"
+          ]
+         },
+         "code": {
+          "type": "string",
+          "description": "Machine-readable finding code (e.g. pii_email, refund_full, missing_apology, forbidden_term, too_many_emojis).",
+          "examples": [
+           "pii_email",
+           "refund_full"
+          ]
+         },
+         "category": {
+          "type": "string",
+          "description": "Finding group: pii_exposure, payment_promise, legal_medical_risk, tone, missing_element, length, politeness, brand_terms, formatting, promise_consistency."
+         },
+         "severity": {
+          "type": "string",
+          "enum": [
+           "high",
+           "medium",
+           "low"
+          ],
+          "description": "Severity: high (-30), medium (-15), low (-5) score deduction."
+         },
+         "message": {
+          "type": "string",
+          "description": "Localized finding message (requested lang). PII values are masked in evidence."
+         },
+         "suggestion": {
+          "type": "string",
+          "description": "Localized fix suggestion (requested lang)."
+         },
+         "evidence": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Matched text or masked sample; null when the finding is an omission (e.g. missing_apology)."
+         },
+         "count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of occurrences grouped into this finding (when applicable)."
+         }
+        },
+        "additionalProperties": true
+       },
+       "description": "Findings sorted by severity (high -> medium -> low)."
+      },
+      "missing_elements": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "apology",
+         "next_step",
+         "contact"
+        ]
+       },
+       "description": "Required elements that were not found (apology, next_step, contact)."
+      },
+      "pii_detected": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "email",
+         "phone",
+         "card",
+         "national_id",
+         "account",
+         "order_id",
+         "address",
+         "ip"
+        ]
+       },
+       "description": "PII categories found in the draft (values are never echoed)."
+      },
+      "pii_count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "score_breakdown": {
+       "type": "object",
+       "description": "Issue counts by severity and the total deduction from 100.",
+       "required": [
+        "high",
+        "medium",
+        "low",
+        "deduction_total"
+       ],
+       "properties": {
+        "high": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "medium": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "low": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "deduction_total": {
+         "type": "integer",
+         "minimum": 0
+        }
+       }
+      },
+      "top_fix": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "Suggestion of the highest-severity issue (null when there are no issues)."
+      },
+      "fixes": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Unique fix suggestions in issue order."
+      },
+      "summary": {
+       "type": "string",
+       "description": "One-line localized summary."
+      },
+      "disclaimer": {
+       "type": "string"
+      }
+     }
+    },
+    "rule_ids": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Engine rule ids used (CR-*)."
+    },
+    "rules": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "Plain-text text of every rule id in rule_ids."
+    },
+    "warnings": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Human-readable warnings (defaulted date, qualified promises, heuristic limits)."
+    },
+    "error": {
+     "type": "object",
+     "description": "Structured error for invalid arguments, unknown values or strict=true blocks.",
+     "required": [
+      "code",
+      "message"
+     ],
+     "properties": {
+      "code": {
+       "type": "string",
+       "description": "Machine-readable error code (missing_field, invalid_type, empty_text, text_too_long, invalid_lang, invalid_strict, invalid_value, invalid_required_element, unknown_category, invalid_date, invalid_date_range, invalid_policy, unknown_policy_key, value_out_of_range, invalid_range, reply_needs_fix, review_flagged, refund_not_eligible, pii_detected, tone_needs_fix, unknown_tool ...).",
+       "examples": [
+        "missing_field",
+        "reply_needs_fix",
+        "pii_detected"
+       ]
+      },
+      "message": {
+       "type": "string",
+       "description": "Human-readable explanation of the error (in the requested lang when applicable)."
+      },
+      "field": {
+       "type": "string",
+       "description": "Argument name that caused the error."
+      },
+      "details": {
+       "type": "object",
+       "description": "Optional machine-readable context such as allowed values, verdict, score or the full result for strict-mode blocks."
+      }
+     }
+    },
+    "free_taste": {
+     "type": "object",
+     "description": "Free-taste quota metadata (display only)."
+    },
+    "upgrade": {
+     "type": "object",
+     "description": "CS & Review QA bundle pricing envelope (display only)."
+    }
+   },
+   "additionalProperties": true
+  },
+  "annotations": {
+   "title": "Audit CS/Review Reply (PII, Refund Promises, Legal Risk, Tone)",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ }
+}

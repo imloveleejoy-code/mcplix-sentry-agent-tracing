@@ -1,0 +1,726 @@
+{
+ "after_v2_step01_audit_invoice_math": {
+  "tool": "audit_invoice_math",
+  "service": "invoice-receipt-qa",
+  "service_version": "1.0.0",
+  "engine_version": "1.0.0",
+  "request_id": "d61b35f356fd4428",
+  "status": "ok",
+  "verdict": "needs_fix",
+  "score": 86,
+  "lang": "en",
+  "strict": false,
+  "input": {
+   "currency": "USD",
+   "line_items": [
+    {
+     "description": "Koa edge-glued countertop slab, 72 x 26 in",
+     "qty": "1",
+     "unit_price": "824",
+     "line_total": "824.00"
+    },
+    {
+     "description": "Mahogany floating shelves, set of 3",
+     "qty": "3",
+     "unit_price": "97.45",
+     "line_total": "292.35"
+    },
+    {
+     "description": "Osmo Polyx hardwax-oil finish, 0.75 L",
+     "qty": "2",
+     "unit_price": "50.5",
+     "line_total": "101.00"
+    }
+   ],
+   "subtotal": "1217.35",
+   "discount": {
+    "type": "percent",
+    "value": "5",
+    "stated_amount": "60.87"
+   },
+   "tax_rate": "4.712",
+   "tax_amount": "54.49",
+   "tax_base": "after_discount",
+   "taxable_shipping": false,
+   "shipping": "0.00",
+   "tip": "0.00",
+   "total": "1171.10",
+   "tolerance": "0.01",
+   "rounding": "half_up",
+   "lang": "en",
+   "strict": false
+  },
+  "result": {
+   "currency": "USD",
+   "minor_units": 2,
+   "rounding": "half_up",
+   "tolerance": "0.01",
+   "line_count": 3,
+   "lines": [
+    {
+     "index": 1,
+     "description": "Koa edge-glued countertop slab, 72 x 26 in",
+     "qty": "1",
+     "unit_price": "824",
+     "computed_line_total": "824.00",
+     "stated_line_total": "824.00",
+     "difference": "0.00",
+     "status": "pass",
+     "fix": null
+    },
+    {
+     "index": 2,
+     "description": "Mahogany floating shelves, set of 3",
+     "qty": "3",
+     "unit_price": "97.45",
+     "computed_line_total": "292.35",
+     "stated_line_total": "292.35",
+     "difference": "0.00",
+     "status": "pass",
+     "fix": null
+    },
+    {
+     "index": 3,
+     "description": "Osmo Polyx hardwax-oil finish, 0.75 L",
+     "qty": "2",
+     "unit_price": "50.5",
+     "computed_line_total": "101.00",
+     "stated_line_total": "101.00",
+     "difference": "0.00",
+     "status": "pass",
+     "fix": null
+    }
+   ],
+   "computed_subtotal": "1217.35",
+   "stated_subtotal": "1217.35",
+   "subtotal_difference": "0.00",
+   "subtotal_status": "pass",
+   "discount": {
+    "type": "percent",
+    "value": "5",
+    "computed_amount": "60.87",
+    "stated_amount": "60.87",
+    "difference": "0.00",
+    "status": "pass",
+    "implied_percent": "5"
+   },
+   "tax_base": "after_discount",
+   "taxable_base": "1156.48",
+   "tax_rate": "4.712",
+   "expected_tax": "54.49",
+   "stated_tax": "54.49",
+   "tax_difference": "0.00",
+   "tax_status": "pass",
+   "shipping": "0.00",
+   "tip": "0.00",
+   "taxable_shipping": false,
+   "computed_total": "1210.97",
+   "stated_total": "1171.10",
+   "total_difference": "-39.87",
+   "total_status": "mismatch",
+   "formula": "1217.35 - 60.87 + 54.49 + 0.00 + 0.00 = 1210.97",
+   "checks": {
+    "performed": 7,
+    "passed": 6,
+    "failed": 1,
+    "unverified": 0
+   },
+   "checks_performed": [
+    "line_items[0].line_total",
+    "line_items[1].line_total",
+    "line_items[2].line_total",
+    "subtotal",
+    "discount",
+    "tax_amount",
+    "total"
+   ],
+   "checks_unverified": [],
+   "summary": "1 of 7 checks failed (1 correction(s) needed)."
+  },
+  "issues": [
+   {
+    "code": "total_mismatch",
+    "rule_id": "IR-MATH-05",
+    "severity": "high",
+    "field": "total",
+    "stated": "1171.10",
+    "expected": "1210.97",
+    "difference": "-39.87",
+    "message": "Total is 1171.10 but subtotal - discount + tax + shipping + tip = 1210.97 (off by -39.87).",
+    "fix": "Set total to 1210.97 (subtotal 1217.35 - discount 60.87 + tax 54.49 + shipping 0.00 + tip 0.00)."
+   }
+  ],
+  "fix_summary": "Correct 1 value(s): total → 1210.97.",
+  "rule_ids": [
+   "IR-CUR-01",
+   "IR-TOL-01",
+   "IR-MATH-01",
+   "IR-MATH-02",
+   "IR-MATH-03",
+   "IR-MATH-04",
+   "IR-MATH-05",
+   "IR-MATH-06"
+  ],
+  "rules": {
+   "IR-CUR-01": "Money is rounded to the currency's minor units: USD/EUR/GBP and most currencies 2 decimals; KRW/JPY/VND/CLP 0 decimals. Rounding is half-up by default (half_even available).",
+   "IR-TOL-01": "A stated value matches when |stated - expected| <= tolerance. Default tolerance is one minor unit (e.g. $0.01 for USD, KRW 1 for KRW).",
+   "IR-MATH-01": "Line total = round(qty x unit_price, minor units).",
+   "IR-MATH-02": "Subtotal = sum of the rounded line totals.",
+   "IR-MATH-03": "Discount is subtracted from the subtotal BEFORE tax by default (tax_base=after_discount); set tax_base=before_discount to tax the undiscounted amount.",
+   "IR-MATH-04": "Tax = round(taxable_base x tax_rate / 100, minor units). taxable_base = subtotal - discount (+ shipping only when taxable_shipping=true).",
+   "IR-MATH-05": "Total = subtotal - discount + tax + shipping + tip, rounded to minor units.",
+   "IR-MATH-06": "Every discrepancy carries a one-line fix with the corrected value and the most likely single-field correction."
+  },
+  "warnings": [],
+  "free_taste": {
+   "free_calls_per_day": 3,
+   "reset": "UTC midnight",
+   "price_after_free_quota_usd": "0.02",
+   "price_after_free_quota_micro_usd": "20000",
+   "note": "First 3 invoice QA tool call(s) per account per UTC day are free; each later call is $0.02."
+  },
+  "upgrade": {
+   "headline": "Invoice QA bundle: up to 5 QA tool calls for one invoice batch (math audit + duplicate check + fraud screen + field normalization + margin check) for $0.08.",
+   "bundle": {
+    "tools": [
+     "audit_invoice_math",
+     "detect_duplicate_charges",
+     "screen_invoice_fraud",
+     "normalize_financial_fields",
+     "calc_margin_breakeven"
+    ],
+    "amount": "0.08",
+    "currency": "USD",
+    "unit": "per bundle (up to 5 tool calls)",
+    "includes_calls": 5,
+    "per_call": "0.016",
+    "price_micro_usd": "80000"
+   },
+   "includes": [
+    "audit_invoice_math: Decimal-exact math audit with a one-line fix per discrepancy",
+    "detect_duplicate_charges: exact / same-reference / near-date duplicate detection + savings",
+    "screen_invoice_fraud: rule-based invoice-fraud and phishing red-flag score",
+    "normalize_financial_fields: ambiguous-safe dates, money strings, E.164 phones, postal codes",
+    "calc_margin_breakeven: true net profit, margin, breakeven price, target price, discount floor"
+   ],
+   "how_to_use": "Call the invoice QA tools you need for one invoice, receipt batch or pricing decision (up to 5 calls); the hosting gateway meters them as one bundle at the bundle price.",
+   "free_taste": {
+    "free_calls_per_account_per_utc_day": 3,
+    "price_after_free_quota": {
+     "amount": "0.02",
+     "currency": "USD",
+     "price_micro_usd": "20000"
+    }
+   },
+   "links_included": false
+  }
+ },
+ "after_v2_step02_audit_cs_reply": {
+  "tool": "audit_cs_reply",
+  "service": "cs-review-qa",
+  "service_version": "1.0.0",
+  "engine_version": "1.0.0",
+  "request_id": "84c645ee7efe4607",
+  "status": "ok",
+  "lang": "en",
+  "strict": false,
+  "input": {
+   "context": "general",
+   "required_elements": [
+    "apology",
+    "next_step",
+    "contact"
+   ],
+   "business_contact_provided": true,
+   "draft_chars": 629,
+   "draft_sha256": "776dfdc6bf37e3c3",
+   "lang": "en",
+   "strict": false
+  },
+  "result": {
+   "verdict": "pass",
+   "score": 100,
+   "issue_count": 0,
+   "issues": [],
+   "missing_elements": [],
+   "pii_detected": [],
+   "pii_count": 0,
+   "score_breakdown": {
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "deduction_total": 0
+   },
+   "top_fix": null,
+   "fixes": [],
+   "summary": "pass (score 100/100): 0 issue(s) (high 0, medium 0, low 0).",
+   "disclaimer": "Deterministic rule-based QA signal for AI agents — not legal, medical or financial advice, and not proof of fraud. Review flagged items before acting."
+  },
+  "rule_ids": [
+   "CR-REPLY-01",
+   "CR-REPLY-02",
+   "CR-REPLY-03",
+   "CR-REPLY-04",
+   "CR-REPLY-05",
+   "CR-REPLY-06"
+  ],
+  "rules": {
+   "CR-REPLY-01": "PII exposure check: flags customer phone numbers, email addresses, order numbers, addresses or card digits found in a customer-facing reply draft.",
+   "CR-REPLY-02": "Refund/compensation promise check: flags unconditional or over-broad refund, replacement or compensation promises such as 'full refund' or 'store credit'. Qualifying wording (subject to approval, after inspection, may be eligible, up to) lowers the finding to advisory.",
+   "CR-REPLY-03": "Legal/medical/regulatory certainty check: flags definitive legal liability, legal threat, medical cure/prevention or unverified regulatory-approval language that needs a qualified reviewer.",
+   "CR-REPLY-04": "Tone check: flags insults, blaming or aggressive phrases and shouting (ALL CAPS) in the draft.",
+   "CR-REPLY-05": "Required-elements check: flags missing apology, next-step or contact elements requested via required_elements (default: all three).",
+   "CR-REPLY-06": "Scoring rule: score = 100 minus deductions (high -30, medium -15, low -5, floor 0). verdict is 'needs_fix' if score < 80, any high- or medium-severity issue exists, or a required element is missing; otherwise 'pass'."
+  },
+  "warnings": [
+   "Draft text is not echoed back in the receipt (only length and sha256 prefix)."
+  ],
+  "free_taste": {
+   "free_calls_per_day": 3,
+   "reset": "UTC midnight",
+   "price_after_free_quota_usd": "0.02",
+   "price_after_free_quota_micro_usd": "20000",
+   "note": "First 3 CS/review QA tool call(s) per account per UTC day are free; each later call is $0.02."
+  },
+  "upgrade": {
+   "headline": "CS & Review QA bundle: up to 5 QA tool calls for one reply or review (audit + spam + refund + redact + tone) for $0.08.",
+   "bundle": {
+    "tools": [
+     "audit_cs_reply",
+     "detect_spam_review",
+     "check_refund_eligibility",
+     "redact_pii",
+     "check_tone_brand"
+    ],
+    "amount": "0.08",
+    "currency": "USD",
+    "unit": "per bundle (up to 5 tool calls)",
+    "includes_calls": 5,
+    "per_call": "0.016",
+    "price_micro_usd": "80000"
+   },
+   "includes": [
+    "audit_cs_reply: pre-send PII, refund-promise, legal/medical, tone and missing-element audit",
+    "detect_spam_review: rule-based fake/spam review risk signals with evidence",
+    "check_refund_eligibility: policy JSON vs purchase date / condition / defect verdict",
+    "redact_pii: deterministic PII masking before logs or LLM prompts (counts only)",
+    "check_tone_brand: length, politeness, brand terms, emoji and response-promise checks"
+   ],
+   "how_to_use": "Call the QA tools you need for one reply or review (up to 5 calls); the hosting gateway meters them as one bundle at the bundle price.",
+   "free_taste": {
+    "free_calls_per_account_per_utc_day": 3,
+    "price_after_free_quota": {
+     "amount": "0.02",
+     "currency": "USD",
+     "price_micro_usd": "20000"
+    }
+   },
+   "links_included": false
+  }
+ },
+ "before_v1_step01_audit_invoice_math": {
+  "tool": "audit_invoice_math",
+  "service": "invoice-receipt-qa",
+  "service_version": "1.0.0",
+  "engine_version": "1.0.0",
+  "request_id": "b2aea4fe0415453c",
+  "status": "ok",
+  "verdict": "needs_fix",
+  "score": 67,
+  "lang": "en",
+  "strict": false,
+  "input": {
+   "currency": "USD",
+   "line_items": [
+    {
+     "description": "Koa edge-glued countertop slab, 72 x 26 in",
+     "qty": "1",
+     "unit_price": "824",
+     "line_total": "824.00"
+    },
+    {
+     "description": "Mahogany floating shelves, set of 3",
+     "qty": "3",
+     "unit_price": "97.45",
+     "line_total": "292.35"
+    },
+    {
+     "description": "Osmo Polyx hardwax-oil finish, 0.75 L",
+     "qty": "2",
+     "unit_price": "50.5",
+     "line_total": "101.00"
+    }
+   ],
+   "subtotal": "1217.35",
+   "discount": null,
+   "tax_rate": "4.712",
+   "tax_amount": "54.49",
+   "tax_base": "after_discount",
+   "taxable_shipping": false,
+   "shipping": "0.00",
+   "tip": "0.00",
+   "total": "1171.10",
+   "tolerance": "0.01",
+   "rounding": "half_up",
+   "lang": "en",
+   "strict": false
+  },
+  "result": {
+   "currency": "USD",
+   "minor_units": 2,
+   "rounding": "half_up",
+   "tolerance": "0.01",
+   "line_count": 3,
+   "lines": [
+    {
+     "index": 1,
+     "description": "Koa edge-glued countertop slab, 72 x 26 in",
+     "qty": "1",
+     "unit_price": "824",
+     "computed_line_total": "824.00",
+     "stated_line_total": "824.00",
+     "difference": "0.00",
+     "status": "pass",
+     "fix": null
+    },
+    {
+     "index": 2,
+     "description": "Mahogany floating shelves, set of 3",
+     "qty": "3",
+     "unit_price": "97.45",
+     "computed_line_total": "292.35",
+     "stated_line_total": "292.35",
+     "difference": "0.00",
+     "status": "pass",
+     "fix": null
+    },
+    {
+     "index": 3,
+     "description": "Osmo Polyx hardwax-oil finish, 0.75 L",
+     "qty": "2",
+     "unit_price": "50.5",
+     "computed_line_total": "101.00",
+     "stated_line_total": "101.00",
+     "difference": "0.00",
+     "status": "pass",
+     "fix": null
+    }
+   ],
+   "computed_subtotal": "1217.35",
+   "stated_subtotal": "1217.35",
+   "subtotal_difference": "0.00",
+   "subtotal_status": "pass",
+   "discount": {
+    "type": "none",
+    "value": null,
+    "computed_amount": "0.00",
+    "stated_amount": null,
+    "difference": null,
+    "status": "none",
+    "implied_percent": null
+   },
+   "tax_base": "after_discount",
+   "taxable_base": "1217.35",
+   "tax_rate": "4.712",
+   "expected_tax": "57.36",
+   "stated_tax": "54.49",
+   "tax_difference": "-2.87",
+   "tax_status": "mismatch",
+   "shipping": "0.00",
+   "tip": "0.00",
+   "taxable_shipping": false,
+   "computed_total": "1274.71",
+   "stated_total": "1171.10",
+   "total_difference": "-103.61",
+   "total_status": "mismatch",
+   "formula": "1217.35 - 0.00 + 57.36 + 0.00 + 0.00 = 1274.71",
+   "checks": {
+    "performed": 6,
+    "passed": 4,
+    "failed": 2,
+    "unverified": 0
+   },
+   "checks_performed": [
+    "line_items[0].line_total",
+    "line_items[1].line_total",
+    "line_items[2].line_total",
+    "subtotal",
+    "tax_amount",
+    "total"
+   ],
+   "checks_unverified": [],
+   "summary": "2 of 6 checks failed (2 correction(s) needed)."
+  },
+  "issues": [
+   {
+    "code": "tax_mismatch",
+    "rule_id": "IR-MATH-04",
+    "severity": "high",
+    "field": "tax_amount",
+    "stated": "54.49",
+    "expected": "57.36",
+    "difference": "-2.87",
+    "message": "Tax is 54.49 but 4.712% of 1217.35 is 57.36 (off by -2.87).",
+    "fix": "Set tax_amount to 57.36 (4.712% of taxable base 1217.35) or change tax_rate to 4.48%."
+   },
+   {
+    "code": "total_mismatch",
+    "rule_id": "IR-MATH-05",
+    "severity": "high",
+    "field": "total",
+    "stated": "1171.10",
+    "expected": "1274.71",
+    "difference": "-103.61",
+    "message": "Total is 1171.10 but subtotal - discount + tax + shipping + tip = 1274.71 (off by -103.61).",
+    "fix": "Set total to 1274.71 (subtotal 1217.35 - discount 0.00 + tax 57.36 + shipping 0.00 + tip 0.00)."
+   }
+  ],
+  "fix_summary": "Correct 2 value(s): tax_amount → 57.36; total → 1274.71.",
+  "rule_ids": [
+   "IR-CUR-01",
+   "IR-TOL-01",
+   "IR-MATH-01",
+   "IR-MATH-02",
+   "IR-MATH-03",
+   "IR-MATH-04",
+   "IR-MATH-05",
+   "IR-MATH-06"
+  ],
+  "rules": {
+   "IR-CUR-01": "Money is rounded to the currency's minor units: USD/EUR/GBP and most currencies 2 decimals; KRW/JPY/VND/CLP 0 decimals. Rounding is half-up by default (half_even available).",
+   "IR-TOL-01": "A stated value matches when |stated - expected| <= tolerance. Default tolerance is one minor unit (e.g. $0.01 for USD, KRW 1 for KRW).",
+   "IR-MATH-01": "Line total = round(qty x unit_price, minor units).",
+   "IR-MATH-02": "Subtotal = sum of the rounded line totals.",
+   "IR-MATH-03": "Discount is subtracted from the subtotal BEFORE tax by default (tax_base=after_discount); set tax_base=before_discount to tax the undiscounted amount.",
+   "IR-MATH-04": "Tax = round(taxable_base x tax_rate / 100, minor units). taxable_base = subtotal - discount (+ shipping only when taxable_shipping=true).",
+   "IR-MATH-05": "Total = subtotal - discount + tax + shipping + tip, rounded to minor units.",
+   "IR-MATH-06": "Every discrepancy carries a one-line fix with the corrected value and the most likely single-field correction."
+  },
+  "warnings": [],
+  "free_taste": {
+   "free_calls_per_day": 3,
+   "reset": "UTC midnight",
+   "price_after_free_quota_usd": "0.02",
+   "price_after_free_quota_micro_usd": "20000",
+   "note": "First 3 invoice QA tool call(s) per account per UTC day are free; each later call is $0.02."
+  },
+  "upgrade": {
+   "headline": "Invoice QA bundle: up to 5 QA tool calls for one invoice batch (math audit + duplicate check + fraud screen + field normalization + margin check) for $0.08.",
+   "bundle": {
+    "tools": [
+     "audit_invoice_math",
+     "detect_duplicate_charges",
+     "screen_invoice_fraud",
+     "normalize_financial_fields",
+     "calc_margin_breakeven"
+    ],
+    "amount": "0.08",
+    "currency": "USD",
+    "unit": "per bundle (up to 5 tool calls)",
+    "includes_calls": 5,
+    "per_call": "0.016",
+    "price_micro_usd": "80000"
+   },
+   "includes": [
+    "audit_invoice_math: Decimal-exact math audit with a one-line fix per discrepancy",
+    "detect_duplicate_charges: exact / same-reference / near-date duplicate detection + savings",
+    "screen_invoice_fraud: rule-based invoice-fraud and phishing red-flag score",
+    "normalize_financial_fields: ambiguous-safe dates, money strings, E.164 phones, postal codes",
+    "calc_margin_breakeven: true net profit, margin, breakeven price, target price, discount floor"
+   ],
+   "how_to_use": "Call the invoice QA tools you need for one invoice, receipt batch or pricing decision (up to 5 calls); the hosting gateway meters them as one bundle at the bundle price.",
+   "free_taste": {
+    "free_calls_per_account_per_utc_day": 3,
+    "price_after_free_quota": {
+     "amount": "0.02",
+     "currency": "USD",
+     "price_micro_usd": "20000"
+    }
+   },
+   "links_included": false
+  }
+ },
+ "before_v1_step02_audit_invoice_math": {
+  "rpc_error": {
+   "code": -32602,
+   "message": "Invalid params: 'arguments' must be an object"
+  },
+  "http_status": 200
+ },
+ "before_v1_step03_audit_invoice_math": {
+  "tool": "audit_invoice_math",
+  "service": "invoice-receipt-qa",
+  "service_version": "1.0.0",
+  "engine_version": "1.0.0",
+  "request_id": "ee08f0e3dbf44c4f",
+  "status": "error",
+  "verdict": "error",
+  "score": 0,
+  "lang": "en",
+  "error": {
+   "code": "invalid_decimal",
+   "message": "'tax_rate' is not a valid decimal number: '4.712%'. Use a plain number such as \"1234.56\" (no currency symbols or locale separators; run normalize_financial_fields first for those).",
+   "field": "tax_rate",
+   "details": {
+    "value": "4.712%",
+    "expected": "plain decimal string, e.g. \"1234.56\""
+   }
+  }
+ },
+ "before_v1_step04_audit_cs_reply": {
+  "tool": "audit_cs_reply",
+  "service": "cs-review-qa",
+  "service_version": "1.0.0",
+  "engine_version": "1.0.0",
+  "request_id": "6427ff47c1184838",
+  "status": "ok",
+  "lang": "en",
+  "strict": false,
+  "input": {
+   "context": "general",
+   "required_elements": [
+    "apology",
+    "next_step",
+    "contact"
+   ],
+   "business_contact_provided": false,
+   "draft_chars": 217,
+   "draft_sha256": "10c558554c3e001e",
+   "lang": "en",
+   "strict": false
+  },
+  "result": {
+   "verdict": "needs_fix",
+   "score": 0,
+   "issue_count": 4,
+   "issues": [
+    {
+     "rule_id": "CR-REPLY-01",
+     "code": "pii_email",
+     "category": "pii_exposure",
+     "severity": "high",
+     "message": "Personal data in the draft: 1 email address item(s), e.g. j***@j***.com. Do not send customer PII as-is.",
+     "suggestion": "Remove the value or mask it (use redact_pii); refer to the customer by name or order reference instead.",
+     "evidence": "j***@j***.com",
+     "count": 1,
+     "pii_type": "email"
+    },
+    {
+     "rule_id": "CR-REPLY-01",
+     "code": "pii_order_id",
+     "category": "pii_exposure",
+     "severity": "high",
+     "message": "Personal data in the draft: 1 order number item(s), e.g. ***1217. Do not send customer PII as-is.",
+     "suggestion": "Remove the value or mask it (use redact_pii); refer to the customer by name or order reference instead.",
+     "evidence": "***1217",
+     "count": 1,
+     "pii_type": "order_id"
+    },
+    {
+     "rule_id": "CR-REPLY-01",
+     "code": "pii_phone",
+     "category": "pii_exposure",
+     "severity": "high",
+     "message": "Personal data in the draft: 1 phone number item(s), e.g. ***-***-0173. Do not send customer PII as-is.",
+     "suggestion": "Remove the value or mask it (use redact_pii); refer to the customer by name or order reference instead.",
+     "evidence": "***-***-0173",
+     "count": 1,
+     "pii_type": "phone"
+    },
+    {
+     "rule_id": "CR-REPLY-05",
+     "code": "missing_apology",
+     "category": "missing_element",
+     "severity": "medium",
+     "message": "Missing apology — acknowledge the inconvenience ('sorry' / 'apologies').",
+     "suggestion": "Add a clear apology sentence.",
+     "evidence": null,
+     "element": "apology"
+    }
+   ],
+   "missing_elements": [
+    "apology"
+   ],
+   "pii_detected": [
+    "email",
+    "order_id",
+    "phone"
+   ],
+   "pii_count": 3,
+   "score_breakdown": {
+    "high": 3,
+    "medium": 1,
+    "low": 0,
+    "deduction_total": 105
+   },
+   "top_fix": "Remove the value or mask it (use redact_pii); refer to the customer by name or order reference instead.",
+   "fixes": [
+    "Remove the value or mask it (use redact_pii); refer to the customer by name or order reference instead.",
+    "Add a clear apology sentence."
+   ],
+   "summary": "needs_fix (score 0/100): 4 issue(s) (high 3, medium 1, low 0).",
+   "disclaimer": "Deterministic rule-based QA signal for AI agents — not legal, medical or financial advice, and not proof of fraud. Review flagged items before acting."
+  },
+  "rule_ids": [
+   "CR-REPLY-01",
+   "CR-REPLY-02",
+   "CR-REPLY-03",
+   "CR-REPLY-04",
+   "CR-REPLY-05",
+   "CR-REPLY-06"
+  ],
+  "rules": {
+   "CR-REPLY-01": "PII exposure check: flags customer phone numbers, email addresses, order numbers, addresses or card digits found in a customer-facing reply draft.",
+   "CR-REPLY-02": "Refund/compensation promise check: flags unconditional or over-broad refund, replacement or compensation promises such as 'full refund' or 'store credit'. Qualifying wording (subject to approval, after inspection, may be eligible, up to) lowers the finding to advisory.",
+   "CR-REPLY-03": "Legal/medical/regulatory certainty check: flags definitive legal liability, legal threat, medical cure/prevention or unverified regulatory-approval language that needs a qualified reviewer.",
+   "CR-REPLY-04": "Tone check: flags insults, blaming or aggressive phrases and shouting (ALL CAPS) in the draft.",
+   "CR-REPLY-05": "Required-elements check: flags missing apology, next-step or contact elements requested via required_elements (default: all three).",
+   "CR-REPLY-06": "Scoring rule: score = 100 minus deductions (high -30, medium -15, low -5, floor 0). verdict is 'needs_fix' if score < 80, any high- or medium-severity issue exists, or a required element is missing; otherwise 'pass'."
+  },
+  "warnings": [
+   "Draft text is not echoed back in the receipt (only length and sha256 prefix)."
+  ],
+  "free_taste": {
+   "free_calls_per_day": 3,
+   "reset": "UTC midnight",
+   "price_after_free_quota_usd": "0.02",
+   "price_after_free_quota_micro_usd": "20000",
+   "note": "First 3 CS/review QA tool call(s) per account per UTC day are free; each later call is $0.02."
+  },
+  "upgrade": {
+   "headline": "CS & Review QA bundle: up to 5 QA tool calls for one reply or review (audit + spam + refund + redact + tone) for $0.08.",
+   "bundle": {
+    "tools": [
+     "audit_cs_reply",
+     "detect_spam_review",
+     "check_refund_eligibility",
+     "redact_pii",
+     "check_tone_brand"
+    ],
+    "amount": "0.08",
+    "currency": "USD",
+    "unit": "per bundle (up to 5 tool calls)",
+    "includes_calls": 5,
+    "per_call": "0.016",
+    "price_micro_usd": "80000"
+   },
+   "includes": [
+    "audit_cs_reply: pre-send PII, refund-promise, legal/medical, tone and missing-element audit",
+    "detect_spam_review: rule-based fake/spam review risk signals with evidence",
+    "check_refund_eligibility: policy JSON vs purchase date / condition / defect verdict",
+    "redact_pii: deterministic PII masking before logs or LLM prompts (counts only)",
+    "check_tone_brand: length, politeness, brand terms, emoji and response-promise checks"
+   ],
+   "how_to_use": "Call the QA tools you need for one reply or review (up to 5 calls); the hosting gateway meters them as one bundle at the bundle price.",
+   "free_taste": {
+    "free_calls_per_account_per_utc_day": 3,
+    "price_after_free_quota": {
+     "amount": "0.02",
+     "currency": "USD",
+     "price_micro_usd": "20000"
+    }
+   },
+   "links_included": false
+  }
+ }
+}
